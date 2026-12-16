@@ -365,6 +365,7 @@ private fun GameScreen(
         }
     }
     val sequence = remember(gameId, level) { sequencePool.shuffled().take(count) }
+    val sequenceChoices = remember(gameId, level, sequence) { sequenceOptions(sequence, sequencePool) }
     val visualTargets = remember(gameId, level) { (1..9).shuffled().take(count).toSet() }
     val attentionItems = remember(gameId, level) {
         val total = if (level == Level.EASY) 6 else if (level == Level.MEDIUM) 8 else 10
@@ -442,7 +443,7 @@ private fun GameScreen(
                 Spacer(Modifier.height(16.dp))
                 when (gameId) {
                     "sequence" -> {
-                        sequenceOptions(sequence, sequencePool).filter { it !in answers }.forEach { item ->
+                        sequenceChoices.filter { it !in answers }.forEach { item ->
                             LargeChoiceButton(item, false, largeText) {
                                 answers = answers + item
                                 if (answers.size == sequence.size) {
@@ -497,7 +498,7 @@ private fun GameScreen(
                 Text(
                     when {
                         finalScore == 0 -> "Güzel bir denemeydi. Bir kez daha deneyebilirsin."
-                        finalScore >= (if (gameId == "attention") 1 else count) -> "Harika! Çok iyi hatırladın."
+                        finalScore >= (if (gameId == "attention") 1 else if (gameId == "category") 3 else count) -> "Harika! Çok iyi hatırladın."
                         else -> "Güzel ilerliyorsun. Pratik yapmak yeterli."
                     },
                     fontSize = textSize, color = SoftText, textAlign = TextAlign.Center
