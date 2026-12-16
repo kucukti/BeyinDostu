@@ -4,11 +4,11 @@ package com.beyindostu.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,301 +18,439 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFB69AE8),
-    onPrimary = Color(0xFF211536),
-    secondary = Color(0xFFAAA0D8),
-    background = Color(0xFF101018),
-    onBackground = Color(0xFFF5F1FA),
-    surface = Color(0xFF1C1B25),
-    onSurface = Color(0xFFF5F1FA),
-    surfaceVariant = Color(0xFF302C3B),
-    onSurfaceVariant = Color(0xFFD0C7D9),
-    error = Color(0xFFFF8A80)
-)
+private val DarkBackground = Color(0xFF10131D)
+private val DarkSurface = Color(0xFF1B2030)
+private val Purple = Color(0xFFB39DDB)
+private val SoftText = Color(0xFFE7E3F0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        window.statusBarColor =
-            android.graphics.Color.rgb(16, 16, 24)
-        window.navigationBarColor =
-            android.graphics.Color.rgb(16, 16, 24)
-
         setContent {
-            BeyinDostuApp()
-        }
-    }
-}
-
-@Composable
-fun BeyinDostuApp() {
-    var showGame by remember { mutableStateOf(false) }
-
-    MaterialTheme(colorScheme = DarkColors) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            if (showGame) {
-                ShoppingGame(
-                    onBack = { showGame = false }
-                )
-            } else {
-                HomeScreen(
-                    onStartGame = { showGame = true }
-                )
+            BeyinDostuTheme {
+                BeyinDostuApp()
             }
         }
     }
 }
 
 @Composable
-fun HomeScreen(onStartGame: () -> Unit) {
+fun BeyinDostuTheme(content: @Composable () -> Unit) {
+    val colors = darkColorScheme(
+        primary = Purple,
+        onPrimary = Color(0xFF24143F),
+        secondary = Color(0xFF80CBC4),
+        background = DarkBackground,
+        surface = DarkSurface,
+        onBackground = SoftText,
+        onSurface = SoftText
+    )
+
+    MaterialTheme(
+        colorScheme = colors,
+        typography = Typography(),
+        content = content
+    )
+}
+
+@Composable
+fun BeyinDostuApp() {
+    var selectedGame by remember { mutableStateOf<String?>(null) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        when (selectedGame) {
+            "shopping" -> ShoppingGame { selectedGame = null }
+            "sequence" -> SequenceGame { selectedGame = null }
+            "category" -> CategoryGame { selectedGame = null }
+            else -> HomeScreen(
+                onSelectGame = { selectedGame = it }
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(onSelectGame: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "🧠",
-            fontSize = 72.sp
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Text("🧠", fontSize = 66.sp)
+        Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "BeyinDostu",
-            fontSize = 36.sp,
+            "BeyinDostu",
+            fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = SoftText
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "Bugün birlikte güzel bir egzersiz yapalım.",
-            fontSize = 21.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            "Bugün kendine güzel bir zaman ayır.",
+            fontSize = 19.sp,
+            color = SoftText
         )
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(Modifier.height(32.dp))
 
-        Button(
-            onClick = onStartGame,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(76.dp),
-            shape = RoundedCornerShape(24.dp)
-        ) {
-            Text(
-                text = "Alışveriş Listem",
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        GameMenuButton(
+            title = "🛒  Alışveriş Listem",
+            description = "Hatırlama ve günlük yaşam",
+            onClick = { onSelectGame("shopping") }
+        )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        GameMenuButton(
+            title = "🔢  Sıralamayı Hatırla",
+            description = "Çalışma belleği ve sıralama",
+            onClick = { onSelectGame("sequence") }
+        )
+
+        GameMenuButton(
+            title = "🍎  Doğru Kategoriyi Bul",
+            description = "Anlamsal bellek ve sınıflandırma",
+            onClick = { onSelectGame("category") }
+        )
+
+        Spacer(Modifier.height(24.dp))
 
         Text(
-            text = "Kendine zaman ayır. Acele etme.",
-            fontSize = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            "Acele etme. Kendi hızında ilerle.",
+            fontSize = 16.sp,
+            color = Color.LightGray
         )
     }
 }
 
 @Composable
+fun GameMenuButton(
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkSurface),
+        border = BorderStroke(1.dp, Color(0xFF39334A)),
+        onClick = onClick
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text(
+                title,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                color = SoftText
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                description,
+                fontSize = 15.sp,
+                color = Color.LightGray
+            )
+        }
+    }
+}
+
+@Composable
+fun GameTitle(title: String, onBack: () -> Unit) {
+    TextButton(onClick = onBack) {
+        Text("← Ana ekrana dön", fontSize = 17.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+    Text(
+        title,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.Bold,
+        color = SoftText
+    )
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+fun LargeChoiceButton(
+    text: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(
+            1.dp,
+            if (selected) Purple else Color(0xFF555064)
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) Color(0xFF39304F) else DarkSurface,
+            contentColor = SoftText
+        )
+    ) {
+        Text(text, fontSize = 20.sp)
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+// 1. EPISODIK HATIRLAMA: ALIŞVERİŞ LİSTESİ
+
+@Composable
 fun ShoppingGame(onBack: () -> Unit) {
-    val products = listOf(
-        "🍎 Elma",
-        "🥛 Süt",
-        "🍞 Ekmek"
-    )
-
+    val targets = listOf("🍎 Elma", "🥛 Süt", "🍞 Ekmek")
     val options = listOf(
-        "🍎 Elma",
-        "🥛 Süt",
-        "🍞 Ekmek",
-        "🧀 Peynir",
-        "🍌 Muz",
-        "🥚 Yumurta"
+        "🍎 Elma", "🥛 Süt", "🍞 Ekmek",
+        "🧀 Peynir", "🍌 Muz", "🥚 Yumurta"
     )
 
-    var memorizing by remember { mutableStateOf(true) }
+    var phase by remember { mutableStateOf(0) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        GameTitle("Alışveriş Listem", onBack)
+
+        when (phase) {
+            0 -> {
+                Text("Bu üç ürünü aklında tut:", fontSize = 21.sp)
+                Spacer(Modifier.height(24.dp))
+
+                targets.forEach {
+                    Text(it, fontSize = 28.sp, color = SoftText)
+                    Spacer(Modifier.height(18.dp))
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "Hazır olduğunda devam edebilirsin.",
+                    color = Color.LightGray,
+                    fontSize = 16.sp
+                )
+                Spacer(Modifier.height(20.dp))
+
+                Button(
+                    onClick = { phase = 1 },
+                    modifier = Modifier.fillMaxWidth().height(62.dp)
+                ) {
+                    Text("Hazırım", fontSize = 21.sp)
+                }
+            }
+
+            1 -> {
+                Text("Hatırladığın ürünleri seç:", fontSize = 21.sp)
+                Spacer(Modifier.height(18.dp))
+
+                options.forEach { item ->
+                    LargeChoiceButton(
+                        text = item,
+                        selected = item in selected
+                    ) {
+                        selected = if (item in selected) {
+                            selected - item
+                        } else {
+                            selected + item
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = { phase = 2 },
+                    modifier = Modifier.fillMaxWidth().height(62.dp)
+                ) {
+                    Text("Tamamladım", fontSize = 21.sp)
+                }
+            }
+
+            else -> {
+                val correct = selected.intersect(targets.toSet()).size
+                val wrong = selected.minus(targets.toSet()).size
+
+                Text("Egzersiz tamamlandı!", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(20.dp))
+                Text("$correct / 3 doğru ürün", fontSize = 23.sp)
+                Text("Yanlış seçim: $wrong", fontSize = 18.sp, color = Color.LightGray)
+                Spacer(Modifier.height(24.dp))
+
+                Button(onClick = {
+                    selected = emptySet()
+                    phase = 0
+                }) {
+                    Text("Tekrar oyna", fontSize = 20.sp)
+                }
+            }
+        }
+    }
+}
+
+// 2. ÇALIŞMA BELLEĞİ: SIRALAMAYI HATIRLA
+
+@Composable
+fun SequenceGame(onBack: () -> Unit) {
+    val sequence = listOf("🔑 Anahtar", "🌼 Çiçek", "☕ Fincan")
+    val options = listOf("🔑 Anahtar", "🌼 Çiçek", "☕ Fincan")
+
+    var phase by remember { mutableStateOf(0) }
+    var answers by remember { mutableStateOf(listOf<String>()) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        GameTitle("Sıralamayı Hatırla", onBack)
+
+        when (phase) {
+            0 -> {
+                Text("Bu sırayı aklında tut:", fontSize = 21.sp)
+                Spacer(Modifier.height(24.dp))
+
+                sequence.forEachIndexed { index, item ->
+                    Text(
+                        "${index + 1}.  $item",
+                        fontSize = 25.sp,
+                        color = SoftText
+                    )
+                    Spacer(Modifier.height(18.dp))
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = { phase = 1 },
+                    modifier = Modifier.fillMaxWidth().height(62.dp)
+                ) {
+                    Text("Sıralamayı hatırlıyorum", fontSize = 19.sp)
+                }
+            }
+
+            1 -> {
+                Text(
+                    "Şimdi aynı sırayla dokun:",
+                    fontSize = 21.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Seçim: ${answers.size} / ${sequence.size}",
+                    color = Color.LightGray,
+                    fontSize = 17.sp
+                )
+                Spacer(Modifier.height(18.dp))
+
+                options.filter { it !in answers }.forEach { item ->
+                    LargeChoiceButton(text = item) {
+                        val updated = answers + item
+                        answers = updated
+                        if (updated.size == sequence.size) phase = 2
+                    }
+                }
+
+                TextButton(onClick = { answers = emptyList() }) {
+                    Text("Seçimlerimi sıfırla")
+                }
+            }
+
+            else -> {
+                val correct = answers == sequence
+
+                Text(
+                    if (correct) "Harika, sırayı doğru hatırladın!" else "Egzersiz tamamlandı!",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    if (correct) "3 adımın tamamı doğru sırada." else "Bir kez daha deneyerek pratik yapabilirsin.",
+                    fontSize = 19.sp
+                )
+                Spacer(Modifier.height(24.dp))
+
+                Button(onClick = {
+                    answers = emptyList()
+                    phase = 0
+                }) {
+                    Text("Tekrar oyna", fontSize = 20.sp)
+                }
+            }
+        }
+    }
+}
+
+// 3. ANLAMSAL BELLEK: KATEGORİ BULMA
+
+@Composable
+fun CategoryGame(onBack: () -> Unit) {
+    val correctItems = setOf("🍎 Elma", "🍐 Armut", "🍌 Muz")
+    val options = listOf(
+        "🍎 Elma", "🍐 Armut", "🍌 Muz",
+        "🚗 Araba", "🪑 Sandalye", "📘 Kitap"
+    )
+
     var selected by remember { mutableStateOf(setOf<String>()) }
     var finished by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TextButton(onClick = onBack) {
-            Text(
-                "← Ana ekrana dön",
-                fontSize = 19.sp
-            )
-        }
+        GameTitle("Doğru Kategoriyi Bul", onBack)
 
-        Spacer(modifier = Modifier.height(20.dp))
+        if (!finished) {
+            Text("Meyve olanları seç:", fontSize = 22.sp)
+            Spacer(Modifier.height(22.dp))
 
-        Text(
-            text = "Alışveriş Listem",
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        when {
-            memorizing -> {
-                Text(
-                    "Bu üç ürünü aklında tut:",
-                    fontSize = 23.sp
-                )
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                products.forEach { product ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 7.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor =
-                                MaterialTheme.colorScheme.surface
-                        ),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Text(
-                            text = product,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            fontSize = 27.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                Button(
-                    onClick = { memorizing = false },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp),
-                    shape = RoundedCornerShape(22.dp)
+            options.forEach { item ->
+                LargeChoiceButton(
+                    text = item,
+                    selected = item in selected
                 ) {
-                    Text("Hazırım", fontSize = 23.sp)
+                    selected = if (item in selected) {
+                        selected - item
+                    } else {
+                        selected + item
+                    }
                 }
             }
 
-            finished -> {
-                val correct =
-                    selected.intersect(products.toSet()).size
-                val wrong =
-                    selected.minus(products.toSet()).size
-
-                Text(
-                    "Egzersiz tamamlandı!",
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    "$correct / 3 doğru ürün seçtin.",
-                    fontSize = 25.sp
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    "Yanlış seçim: $wrong",
-                    fontSize = 21.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(30.dp))
-
-                Button(
-                    onClick = {
-                        selected = emptySet()
-                        finished = false
-                        memorizing = true
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp),
-                    shape = RoundedCornerShape(22.dp)
-                ) {
-                    Text("Tekrar oyna", fontSize = 22.sp)
-                }
+            Button(
+                onClick = { finished = true },
+                modifier = Modifier.fillMaxWidth().height(62.dp)
+            ) {
+                Text("Tamamladım", fontSize = 21.sp)
             }
+        } else {
+            val right = selected.intersect(correctItems).size
+            val wrong = selected.minus(correctItems).size
 
-            else -> {
-                Text(
-                    "Hatırladığın ürünleri seç:",
-                    fontSize = 23.sp
-                )
+            Text("Egzersiz tamamlandı!", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
+            Text("$right / 3 doğru seçim", fontSize = 23.sp)
+            Text("Yanlış seçim: $wrong", fontSize = 18.sp, color = Color.LightGray)
+            Spacer(Modifier.height(24.dp))
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement =
-                        Arrangement.spacedBy(14.dp),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(14.dp)
-                ) {
-                    items(options) { item ->
-                        OutlinedButton(
-                            onClick = {
-                                selected = if (item in selected) {
-                                    selected - item
-                                } else {
-                                    selected + item
-                                }
-                            },
-                            modifier = Modifier.height(82.dp),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor =
-                                    if (item in selected)
-                                        MaterialTheme.colorScheme.primary
-                                    else
-                                        MaterialTheme.colorScheme.surface,
-                                contentColor =
-                                    if (item in selected)
-                                        MaterialTheme.colorScheme.onPrimary
-                                    else
-                                        MaterialTheme.colorScheme.onSurface
-                            )
-                        ) {
-                            Text(
-                                text = item,
-                                fontSize = 19.sp
-                            )
-                        }
-                    }
-                }
-
-                Button(
-                    onClick = { finished = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp),
-                    shape = RoundedCornerShape(22.dp)
-                ) {
-                    Text("Tamamladım", fontSize = 22.sp)
-                }
+            Button(onClick = {
+                selected = emptySet()
+                finished = false
+            }) {
+                Text("Tekrar oyna", fontSize = 20.sp)
             }
         }
     }
