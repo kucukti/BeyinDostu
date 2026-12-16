@@ -232,11 +232,11 @@ private fun HomeScreen(
 @Composable
 private fun GameMenuButton(title: String, description: String, textSize: TextUnit, onClick: () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        border = BorderStroke(1.dp, Color(0xFF39334A)),
-        onClick = onClick
+        border = BorderStroke(1.dp, Color(0xFF39334A))
     ) {
         Column(Modifier.padding(18.dp)) {
             Text(title, fontSize = textSize, fontWeight = FontWeight.Bold, color = SoftText)
