@@ -901,7 +901,7 @@ fun ZihinEgzersiziScreen(
                     onCellClick = { chooseSpeedCell(it) },
                     largeText = largeText
                 )
-                if (phase == ZPhase.SPEED_CENTER) {
+                if (phase == ZPhase.SPEED_CENTER || phase == ZPhase.SPEED_LOCATION) {
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         speedPair.forEach { item ->
