@@ -204,8 +204,8 @@ private fun HomeScreen(
         Spacer(Modifier.height(8.dp))
         Text("Bugün kendine güzel bir zaman ayır.", fontSize = size, color = SoftText, textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
-        Text("Seviye: \${level.label}", fontSize = 17.sp, color = MutedText)
-        Text("Bugünkü oyun: \${progress.todayGames}", fontSize = 16.sp, color = MutedText)
+        Text("Seviye: ${level.label}", fontSize = 17.sp, color = MutedText)
+        Text("Bugünkü oyun: ${progress.todayGames}", fontSize = 16.sp, color = MutedText)
         Spacer(Modifier.height(18.dp))
         GameMenuButton("🛒  Alışveriş Listem", "Hatırlama ve günlük yaşam", size) { onSelectGame("shopping") }
         GameMenuButton("🔢  Sıralamayı Hatırla", "Çalışma belleği ve sıralama", size) { onSelectGame("sequence") }
@@ -256,20 +256,20 @@ private fun ProgressScreen(progress: ProgressData, level: Level, largeText: Bool
         ScreenHeader("İlerlemem", onBack, largeText)
         Text("Her deneme değerlidir.", fontSize = size, color = SoftText)
         Spacer(Modifier.height(18.dp))
-        ProgressCard("🎮 Tamamlanan oyun", "\${progress.gamesPlayed}", size)
-        ProgressCard("⭐ Genel doğru oranı", "%\${progress.accuracy}", size)
-        ProgressCard("📅 Bugünkü oyun", "\${progress.todayGames}", size)
+        ProgressCard("🎮 Tamamlanan oyun", "${progress.gamesPlayed}", size)
+        ProgressCard("⭐ Genel doğru oranı", "%${progress.accuracy}", size)
+        ProgressCard("📅 Bugünkü oyun", "${progress.todayGames}", size)
         ProgressCard("🌱 Önerilen seviye", level.label, size)
         Spacer(Modifier.height(16.dp))
         Text("Son oyunların ortalama başarısı", fontSize = size, color = SoftText, textAlign = TextAlign.Center)
         Text(
             if (progress.recentResults.isEmpty()) "Henüz kayıt yok. İlk oyununla başlayabilirsin."
-            else "%\${progress.recentResults.average().toInt()}  ·  Son \${progress.recentResults.size} oyun",
+            else "%${progress.recentResults.average().toInt()}  ·  Son ${progress.recentResults.size} oyun",
             fontSize = 18.sp, color = MutedText, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(18.dp))
         Text("Kayıtlar yalnızca bu telefonda tutulur.", fontSize = 14.sp, color = MutedText, textAlign = TextAlign.Center)
-        SpeechButton(speak, "Toplam \${progress.gamesPlayed} oyun tamamladın. Genel doğru oranın yüzde \${progress.accuracy}.")
+        SpeechButton(speak, "Toplam ${progress.gamesPlayed} oyun tamamladın. Genel doğru oranın yüzde ${progress.accuracy}.")
     }
 }
 
@@ -401,7 +401,7 @@ private fun GameScreen(
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ScreenHeader(title, onBack, largeText)
-        Text("Seviye: \${level.label}", fontSize = 15.sp, color = MutedText)
+        Text("Seviye: ${level.label}", fontSize = 15.sp, color = MutedText)
         Spacer(Modifier.height(12.dp))
         when (phase) {
             0 -> {
@@ -411,7 +411,7 @@ private fun GameScreen(
                     "shopping" -> targets.forEach { Text(it, fontSize = 27.sp, color = SoftText); Spacer(Modifier.height(10.dp)) }
                     "words" -> targets.forEach { Text("•  $it", fontSize = 27.sp, color = SoftText); Spacer(Modifier.height(10.dp)) }
                     "sequence" -> sequence.forEachIndexed { index, item ->
-                        Text("\${index + 1}.  $item", fontSize = 25.sp, color = SoftText)
+                        Text("${index + 1}.  $item", fontSize = 25.sp, color = SoftText)
                         Spacer(Modifier.height(12.dp))
                     }
                     "visual" -> VisualGrid(visualTargets, emptySet(), true) {}
@@ -432,7 +432,7 @@ private fun GameScreen(
             }
             1 -> {
                 val prompt = when (gameId) {
-                    "sequence" -> "Aynı sırayla dokun. Seçim: \${answers.size} / \${sequence.size}"
+                    "sequence" -> "Aynı sırayla dokun. Seçim: ${answers.size} / ${sequence.size}"
                     "visual" -> "Hatırladığın kareleri seç."
                     "words" -> "Hatırladığın kelimeleri seç."
                     "category" -> "Meyve olanların hepsini seç."
@@ -468,7 +468,7 @@ private fun GameScreen(
                         }
                     }
                     "attention" -> attentionItems.forEachIndexed { index, item ->
-                        LargeChoiceButton("\${index + 1}.   $item", selectedAttention == index, largeText) {
+                        LargeChoiceButton("${index + 1}.   $item", selectedAttention == index, largeText) {
                             selectedAttention = index
                             finalScore = if (index == attentionOddIndex) 1 else 0
                             onComplete(finalScore, 1)
