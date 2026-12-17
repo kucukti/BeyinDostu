@@ -17,6 +17,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.LocalDate
@@ -41,6 +44,7 @@ private data class ZItem(val id: String, val name: String, val emoji: String, va
 private enum class ZMode(val title: String) {
     LIST("🛒 Liste"), SPEED("⚡ 9-Nokta"), SPATIAL("🧭 Mekân")
 }
+private enum class ZFeedback { CORRECT, WRONG }
 private enum class ZPhase {
     READY, COUNTDOWN, LIST_MEMORIZE, SEQUENTIAL_FLASH, LIST_BOARD,
     SPEED_WAIT, SPEED_FLASH, SPEED_CENTER, SPEED_LOCATION,
@@ -235,6 +239,26 @@ fun ZihinEgzersiziScreen(
     var spatialHadMistake by remember { mutableStateOf(false) }
     var revealedSpatialCells by remember { mutableStateOf(emptySet<Int>()) }
     var spatialCount by remember { mutableIntStateOf(3) }
+    var feedbackStates by remember { mutableStateOf<Map<String, ZFeedback>>(emptyMap()) }
+    var hintedItemId by remember { mutableStateOf<String?>(null) }
+    var spatialStepMistakes by remember { mutableIntStateOf(0) }
+    var spatialWrongCell by remember { mutableIntStateOf(-1) }
+    var spatialHintCell by remember { mutableIntStateOf(-1) }
+    var speedCenterFeedback by remember { mutableStateOf<Map<String, ZFeedback>>(emptyMap()) }
+    var speedCenterHint by remember { mutableStateOf(false) }
+    var speedWrongCell by remember { mutableIntStateOf(-1) }
+    var speedHintCell by remember { mutableIntStateOf(-1) }
+    var displayProgress by remember { mutableFloatStateOf(1f) }
+    val localView = LocalView.current
+    val coroutineScope = rememberCoroutineScope()
+    fun haptic(correct: Boolean? = null) {
+        val constant = when (correct) {
+            true -> HapticFeedbackConstants.VIRTUAL_KEY
+            false -> HapticFeedbackConstants.LONG_PRESS
+            null -> HapticFeedbackConstants.KEYBOARD_TAP
+        }
+        localView.performHapticFeedback(constant)
+    }
 
     fun saveProgress() {
         prefs.edit()
@@ -346,6 +370,15 @@ fun ZihinEgzersiziScreen(
         revealedSpatialCells = emptySet()
         ruleBadge = ""
         resultMessage = ""
+        feedbackStates = emptyMap()
+        hintedItemId = null
+        spatialStepMistakes = 0
+        spatialWrongCell = -1
+        spatialHintCell = -1
+        speedCenterFeedback = emptyMap()
+        speedCenterHint = false
+        speedWrongCell = -1
+        speedHintCell = -1
         when (mode) {
             ZMode.LIST -> {
                 if (roundsSinceDelayed >= 3 && targets.isNotEmpty()) {
@@ -394,8 +427,9 @@ fun ZihinEgzersiziScreen(
                 speedCorner = listOf(0,1,2,3,5,6,7,8).random()
                 speedHadMistake = false
                 speedFlashVisible = false
-                instruction = "Ortadaki + işaretine odaklanın..."
-                phase = ZPhase.SPEED_WAIT
+                countdown = 4
+                instruction = "Hazırlanın. Birazdan merkezdeki nesne ve ayçiçeği gösterilecek."
+                phase = ZPhase.COUNTDOWN
             }
             ZMode.SPATIAL -> {
                 spatialCount = min(6, 3 + floor((spatialLevel - 1) / 2.0).toInt())
@@ -419,9 +453,12 @@ fun ZihinEgzersiziScreen(
             expectedOrder.getOrNull(selectedOrder.size)?.id == item.id
         } else targets.any { it.id == item.id }
         if (correct) {
+            haptic(true)
+            feedbackStates = feedbackStates + (item.id to ZFeedback.CORRECT)
             selectedIds = selectedIds + item.id
             selectedOrder = selectedOrder + item.id
             stepMistakes = 0
+            hintedItemId = null
             instruction = if (orderedMode) {
                 "Harika! " + (selectedOrder.size + 1) + ". sıradaki nesneyi seçin (" + selectedOrder.size + "/" + targets.size + ")"
             } else {
@@ -429,13 +466,24 @@ fun ZihinEgzersiziScreen(
             }
             if (selectedOrder.size >= targets.size) finishListRound()
         } else {
+            haptic(false)
+            feedbackStates = feedbackStates + (item.id to ZFeedback.WRONG)
+            coroutineScope.launch {
+                delay(800)
+                if (feedbackStates[item.id] == ZFeedback.WRONG) {
+                    feedbackStates = feedbackStates - item.id
+                }
+            }
             mistakes += 1
             pazarMistakes += 1
             stepMistakes += 1
-            if (orderedMode && stepMistakes >= 2) {
+            if (stepMistakes >= 2) {
                 pazarHintUsed = true
-                val expected = expectedOrder.getOrNull(selectedOrder.size)
-                instruction = "İpucu: Altın çerçeveli sıradaki nesneyi arayın: " + (expected?.name ?: "")
+                val expected = if (orderedMode) expectedOrder.getOrNull(selectedOrder.size)
+                    else targets.firstOrNull { it.id !in selectedIds }
+                hintedItemId = expected?.id
+                instruction = "İpucu: Altın çerçeveli karta dokunun" +
+                    (expected?.let { " — " + it.name } ?: "")
             } else {
                 instruction = when (ruleType) {
                     "reverse" -> "Sondan başa gidiyoruz. " + (selectedOrder.size + 1) + ". sıradaki nesneyi deneyin."
@@ -448,6 +496,8 @@ fun ZihinEgzersiziScreen(
 
     fun chooseDelayed(item: ZItem) {
         val correct = item.id == delayedTarget?.id
+        haptic(correct)
+        feedbackStates = mapOf(item.id to if (correct) ZFeedback.CORRECT else ZFeedback.WRONG)
         delayedTotal += 1
         if (correct) delayedCorrect += 1
         instruction = if (correct) "Harika hafıza! " + item.name + " gerçekten listedeydi." else "Bu nesne önceki listede değildi."
@@ -497,6 +547,10 @@ fun ZihinEgzersiziScreen(
         if (phase != ZPhase.SPATIAL_ASK) return
         val target = spatialQueue.getOrNull(spatialIndex) ?: return
         if (cell == target.cell) {
+            haptic(true)
+            spatialWrongCell = -1
+            spatialHintCell = -1
+            spatialStepMistakes = 0
             revealedSpatialCells = revealedSpatialCells + cell
             spatialIndex += 1
             if (spatialIndex >= spatialQueue.size) finishSpatial()
@@ -505,10 +559,17 @@ fun ZihinEgzersiziScreen(
                 instruction = next.item.name + " hangi karedeydi? Dokunun."
             }
         } else {
+            haptic(false)
             spatialHadMistake = true
             mistakes += 1
+            spatialStepMistakes += 1
+            spatialWrongCell = cell
+            if (spatialStepMistakes >= 2) {
+                spatialHintCell = target.cell
+                instruction = "İpucu: Altın çerçeveli kareyi seçin."
+            }
             val occupied = spatialTargets.firstOrNull { it.cell == cell }
-            instruction = if (occupied != null) {
+            if (spatialStepMistakes < 2) instruction = if (occupied != null) {
                 "Orada " + occupied.item.name + " vardı. Biz " + target.item.name + " nesnesini arıyoruz."
             } else {
                 "Bu kare boştu. " + target.item.name + " başka bir karedeydi."
@@ -519,18 +580,28 @@ fun ZihinEgzersiziScreen(
     fun chooseSpeedCenter(item: ZItem) {
         if (phase != ZPhase.SPEED_CENTER) return
         if (item.id == speedCenter.id) {
+            haptic(true)
+            speedCenterFeedback = speedCenterFeedback + (item.id to ZFeedback.CORRECT)
             phase = ZPhase.SPEED_LOCATION
             instruction = "2. Adım: Ayçiçeği (🌻) nerede belirdi?"
         } else {
+            haptic(false)
+            speedCenterFeedback = speedCenterFeedback + (item.id to ZFeedback.WRONG)
             speedHadMistake = true
             mistakes += 1
-            instruction = "Diğer seçenekti, tekrar deneyin."
+            val wrongCount = speedCenterFeedback.values.count { it == ZFeedback.WRONG } + 1
+            if (wrongCount >= 2) {
+                speedCenterHint = true
+                instruction = "İpucu: Doğru nesne altın çerçeveyle gösterildi."
+            } else instruction = "Diğer seçenekti, tekrar deneyin."
         }
     }
 
     fun chooseSpeedCell(cell: Int) {
         if (phase != ZPhase.SPEED_LOCATION) return
         if (cell == speedCorner) {
+            haptic(true)
+            speedWrongCell = -1
             val duration = (System.currentTimeMillis() - roundStart).coerceAtLeast(0L)
             val perfect = !speedHadMistake
             if (perfect) {
@@ -558,9 +629,15 @@ fun ZihinEgzersiziScreen(
             phase = ZPhase.RESULT
             saveProgress()
         } else {
+            haptic(false)
             speedHadMistake = true
             mistakes += 1
-            instruction = "Bu kare değildi. Ayçiçeğinin yerini tekrar düşünün."
+            speedWrongCell = cell
+            val wrongCount = mistakes
+            if (wrongCount >= 2) {
+                speedHintCell = speedCorner
+                instruction = "İpucu: Ayçiçeğinin olduğu kare altın çerçeveyle gösterildi."
+            } else instruction = "Bu kare değildi. Ayçiçeğinin yerini tekrar düşünün."
         }
     }
 
@@ -637,10 +714,28 @@ fun ZihinEgzersiziScreen(
     }
 
     val textSize = if (largeText) 21.sp else 18.sp
-    val listRuleText = when (ruleType) {
-        "reverse" -> "🔄 TERS SIRA: Sondan başa seçilecek"
-        "forward" -> "➡️ SIRALI HATIRLAMA: Gördüğünüz sırayla"
-        else -> ""
+    val activeDisplayDuration = when (phase) {
+        ZPhase.LIST_MEMORIZE -> zEffectiveListMs(memorizationMs, targets.size, ruleType)
+        ZPhase.SEQUENTIAL_FLASH -> if (activeFlashItem != null && seqPosition in targets.indices)
+            zSequentialSchedule(targets, seqPerItemMs, ruleType == "reverse")[seqPosition].itemMs else 0
+        ZPhase.SPATIAL_SHOW -> zEffectiveSpatialMs(spatialMs, spatialCount)
+        ZPhase.SPEED_FLASH -> flashMs
+        else -> 0
+    }
+    LaunchedEffect(phase, roundToken, seqPosition, activeFlashItem, activeDisplayDuration) {
+        if (activeDisplayDuration <= 0) {
+            displayProgress = 0f
+        } else {
+            val startedAt = System.currentTimeMillis()
+            displayProgress = 1f
+            while (true) {
+                val elapsed = System.currentTimeMillis() - startedAt
+                displayProgress = (1f - elapsed.toFloat() / activeDisplayDuration).coerceIn(0f, 1f)
+                if (elapsed >= activeDisplayDuration) break
+                delay(30)
+            }
+            displayProgress = 0f
+        }
     }
 
     Column(
@@ -709,9 +804,20 @@ fun ZihinEgzersiziScreen(
             }
             ZPhase.COUNTDOWN -> {
                 ZPanelCard {
-                    Text(if (mode == ZMode.SPATIAL) "🧭 Mekân Hafızası" else "🛒 Liste Hafızası", color = ZYellow, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(
+                        when (mode) {
+                            ZMode.SPATIAL -> "🧭 Mekân Hafızası"
+                            ZMode.SPEED -> "⚡ 9 Nokta"
+                            else -> "🛒 Liste Hafızası"
+                        },
+                        color = ZYellow, fontWeight = FontWeight.Bold, fontSize = 20.sp
+                    )
                     Spacer(Modifier.height(10.dp))
-                    val countDescription = if (mode == ZMode.SPATIAL) spatialCount.toString() + " nesnenin yerleri" else targets.size.toString() + " nesne"
+                    val countDescription = when (mode) {
+                        ZMode.SPATIAL -> spatialCount.toString() + " nesnenin yerleri"
+                        ZMode.SPEED -> "merkez nesnesi ve ayçiçeğinin yeri"
+                        else -> targets.size.toString() + " nesne"
+                    }
                     Text("Hazırlanın. Birazdan " + countDescription + " gösterilecek.", color = ZText, fontSize = textSize, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(18.dp))
                     Box(Modifier.size(88.dp).background(ZYellow.copy(alpha = 0.15f), RoundedCornerShape(50)).border(3.dp, ZYellow, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
@@ -739,18 +845,24 @@ fun ZihinEgzersiziScreen(
                     Text("Seçim: " + selectedOrder.size + " / " + targets.size, color = ZPurple, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                 }
-                ZGrid(items = boardItems, columns = 3, largeText = largeText) { chooseListItem(it) }
+                ZGrid(
+                    items = boardItems, columns = 3, largeText = largeText,
+                    selectedIds = selectedIds, feedbackStates = feedbackStates,
+                    hintedItemId = hintedItemId
+                ) { chooseListItem(it) }
             }
             ZPhase.DELAYED -> {
                 Text("Önceki turlarda gördüğünüz nesneyi seçin.", color = ZMuted, fontSize = 16.sp)
                 Spacer(Modifier.height(8.dp))
-                ZGrid(items = delayedOptions, columns = 2, largeText = largeText) { chooseDelayed(it) }
+                ZGrid(items = delayedOptions, columns = 2, largeText = largeText, feedbackStates = feedbackStates) { chooseDelayed(it) }
             }
             ZPhase.SPEED_WAIT, ZPhase.SPEED_FLASH, ZPhase.SPEED_CENTER, ZPhase.SPEED_LOCATION -> {
                 ZSpeedArena(
                     centerItem = if (speedFlashVisible) speedCenter else null,
                     cornerIndex = if (speedFlashVisible) speedCorner else -1,
                     showQuestions = phase == ZPhase.SPEED_LOCATION,
+                    wrongCell = speedWrongCell,
+                    hintCell = speedHintCell,
                     onCellClick = { chooseSpeedCell(it) },
                     largeText = largeText
                 )
@@ -758,7 +870,11 @@ fun ZihinEgzersiziScreen(
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         speedPair.forEach { item ->
-                            ZItemChoice(item, false, largeText, Modifier.weight(1f)) { chooseSpeedCenter(item) }
+                            ZItemChoice(
+                                item, false, largeText, Modifier.weight(1f),
+                                feedback = speedCenterFeedback[item.id],
+                                hinted = speedCenterHint && item.id == speedCenter.id
+                            ) { chooseSpeedCenter(item) }
                         }
                     }
                 }
@@ -778,6 +894,8 @@ fun ZihinEgzersiziScreen(
                     revealed = revealedSpatialCells,
                     askMode = phase == ZPhase.SPATIAL_ASK,
                     largeText = largeText,
+                    wrongCell = spatialWrongCell,
+                    hintCell = spatialHintCell,
                     onCellClick = { chooseSpatialCell(it) }
                 )
             }
@@ -799,6 +917,25 @@ fun ZihinEgzersiziScreen(
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ZBorder)) { Text("Ana ekrana dön", color = ZMuted) }
             }
+        }
+
+        if (activeDisplayDuration > 0) {
+            Spacer(Modifier.height(14.dp))
+            LinearProgressIndicator(
+                progress = { displayProgress },
+                modifier = Modifier.fillMaxWidth().height(5.dp),
+                color = when (mode) {
+                    ZMode.SPATIAL -> ZBlue
+                    ZMode.SPEED -> ZYellow
+                    else -> ZPurple
+                },
+                trackColor = ZBorder
+            )
+            Text(
+                "Ekran gösterim süresi: " +
+                    String.format("%.1f", activeDisplayDuration * displayProgress / 1000.0) + " sn",
+                color = ZMuted, fontSize = 13.sp
+            )
         }
 
         if (phase != ZPhase.RESULT && phase != ZPhase.READY) {
@@ -873,10 +1010,28 @@ private fun ZPrimaryButton(text: String, largeText: Boolean, onClick: () -> Unit
     }
 }
 @Composable
-private fun ZItemChoice(item: ZItem, selected: Boolean, largeText: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ZItemChoice(
+    item: ZItem, selected: Boolean, largeText: Boolean, modifier: Modifier = Modifier,
+    feedback: ZFeedback? = null, hinted: Boolean = false, onClick: () -> Unit
+) {
+    val statusColor = when (feedback) {
+        ZFeedback.CORRECT -> ZGreen
+        ZFeedback.WRONG -> Color(0xFFB45309)
+        null -> if (selected) ZYellow else ZPanel
+    }
+    val borderColor = when {
+        hinted -> ZYellow
+        feedback == ZFeedback.CORRECT -> ZGreen
+        feedback == ZFeedback.WRONG -> Color(0xFFFB923C)
+        selected -> ZYellow
+        else -> ZBorder
+    }
     Column(
-        modifier.background(if (selected) ZYellow.copy(alpha = 0.12f) else ZPanel, RoundedCornerShape(16.dp))
-            .border(if (selected) 2.dp else 1.dp, if (selected) ZYellow else ZBorder, RoundedCornerShape(16.dp))
+        modifier.background(
+            if (feedback == null && !selected) ZPanel else statusColor.copy(alpha = 0.24f),
+            RoundedCornerShape(16.dp)
+        )
+            .border(if (hinted || feedback != null || selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -887,12 +1042,21 @@ private fun ZItemChoice(item: ZItem, selected: Boolean, largeText: Boolean, modi
     }
 }
 @Composable
-private fun ZGrid(items: List<ZItem>, columns: Int, largeText: Boolean, onClick: (ZItem) -> Unit) {
+private fun ZGrid(
+    items: List<ZItem>, columns: Int, largeText: Boolean,
+    selectedIds: Set<String> = emptySet(),
+    feedbackStates: Map<String, ZFeedback> = emptyMap(),
+    hintedItemId: String? = null,
+    onClick: (ZItem) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         items.chunked(columns).forEach { rowItems ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 rowItems.forEach { item ->
-                    ZItemChoice(item, false, largeText, Modifier.weight(1f)) { onClick(item) }
+                    ZItemChoice(
+                        item, item.id in selectedIds, largeText, Modifier.weight(1f),
+                        feedback = feedbackStates[item.id], hinted = item.id == hintedItemId
+                    ) { onClick(item) }
                 }
                 repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -902,7 +1066,7 @@ private fun ZGrid(items: List<ZItem>, columns: Int, largeText: Boolean, onClick:
 @Composable
 private fun ZSpatialGrid(
     targets: List<ZSpatialTarget>, reveal: Boolean, revealed: Set<Int>, askMode: Boolean,
-    largeText: Boolean, onCellClick: (Int) -> Unit
+    largeText: Boolean, wrongCell: Int = -1, hintCell: Int = -1, onCellClick: (Int) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         for (row in 0..2) {
@@ -911,10 +1075,21 @@ private fun ZSpatialGrid(
                     val cell = row * 3 + column
                     val item = targets.firstOrNull { it.cell == cell }?.item
                     val showItem = reveal && item != null || cell in revealed
+                    val cellColor = when {
+                        cell == wrongCell -> Color(0xFFB45309)
+                        cell == hintCell -> ZYellow
+                        showItem -> ZGreen
+                        else -> ZBorder
+                    }
                     Box(
                         Modifier.weight(1f).height(if (largeText) 105.dp else 90.dp)
-                            .background(if (showItem) ZPanel else ZPanelDeep, RoundedCornerShape(16.dp))
-                            .border(2.dp, if (showItem) ZBlue else ZBorder, RoundedCornerShape(16.dp))
+                            .background(
+                                if (cell == wrongCell) Color(0xFFB45309).copy(alpha = 0.32f)
+                                else if (cell == hintCell) ZYellow.copy(alpha = 0.18f)
+                                else if (showItem) ZGreen.copy(alpha = 0.22f) else ZPanelDeep,
+                                RoundedCornerShape(16.dp)
+                            )
+                            .border(2.dp, if (cell == wrongCell) Color(0xFFFB923C) else cellColor, RoundedCornerShape(16.dp))
                             .clickable(enabled = askMode) { onCellClick(cell) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -932,7 +1107,9 @@ private fun ZSpatialGrid(
 }
 @Composable
 private fun ZSpeedArena(
-    centerItem: ZItem?, cornerIndex: Int, showQuestions: Boolean, onCellClick: (Int) -> Unit, largeText: Boolean
+    centerItem: ZItem?, cornerIndex: Int, showQuestions: Boolean,
+    wrongCell: Int = -1, hintCell: Int = -1,
+    onCellClick: (Int) -> Unit, largeText: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0..2) {
@@ -941,10 +1118,21 @@ private fun ZSpeedArena(
                     val cell = row * 3 + column
                     val isCenter = cell == 4
                     val content = if (isCenter && centerItem != null) centerItem.emoji else if (cell == cornerIndex && centerItem != null) "🌻" else if (showQuestions) "?" else if (isCenter) "+" else " "
+                    val cellColor = when {
+                        cell == wrongCell -> Color(0xFFB45309)
+                        cell == hintCell -> ZYellow
+                        isCenter -> ZYellow
+                        else -> ZBorder
+                    }
                     Box(
                         Modifier.weight(1f).height(if (largeText) 88.dp else 76.dp)
-                            .background(if (isCenter) ZPanel else ZPanelDeep, RoundedCornerShape(14.dp))
-                            .border(2.dp, if (isCenter) ZYellow else ZBorder, RoundedCornerShape(14.dp))
+                            .background(
+                                if (cell == wrongCell) Color(0xFFB45309).copy(alpha = 0.32f)
+                                else if (cell == hintCell) ZYellow.copy(alpha = 0.18f)
+                                else if (isCenter) ZPanel else ZPanelDeep,
+                                RoundedCornerShape(14.dp)
+                            )
+                            .border(2.dp, if (cell == wrongCell) Color(0xFFFB923C) else cellColor, RoundedCornerShape(14.dp))
                             .clickable(enabled = showQuestions) { onCellClick(cell) },
                         contentAlignment = Alignment.Center
                     ) {
