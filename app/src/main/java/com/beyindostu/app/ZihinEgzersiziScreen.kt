@@ -251,6 +251,8 @@ fun ZihinEgzersiziScreen(
     var speedCenterFeedback by remember { mutableStateOf<Map<String, ZFeedback>>(emptyMap()) }
     var speedCenterMistakes by remember { mutableIntStateOf(0) }
     var speedCenterHint by remember { mutableStateOf(false) }
+    var speedCenterConfirmed by remember { mutableStateOf(false) }
+    var speedFinalSuccess by remember { mutableStateOf(false) }
     var speedWrongCell by remember { mutableIntStateOf(-1) }
     var speedCorrectCell by remember { mutableIntStateOf(-1) }
     var speedLocationMistakes by remember { mutableIntStateOf(0) }
@@ -395,6 +397,8 @@ fun ZihinEgzersiziScreen(
         speedCenterFeedback = emptyMap()
         speedCenterMistakes = 0
         speedCenterHint = false
+        speedCenterConfirmed = false
+        speedFinalSuccess = false
         speedWrongCell = -1
         speedCorrectCell = -1
         speedLocationMistakes = 0
@@ -603,6 +607,7 @@ fun ZihinEgzersiziScreen(
         if (item.id == speedCenter.id) {
             haptic(true)
             speedCenterFeedback = speedCenterFeedback + (item.id to ZFeedback.CORRECT)
+            speedCenterConfirmed = true
             instruction = "2. Adım: Ayçiçeği (🌻) nerede belirdi?"
             coroutineScope.launch { delay(420); phase = ZPhase.SPEED_LOCATION }
         } else {
@@ -625,6 +630,7 @@ fun ZihinEgzersiziScreen(
             haptic(true)
             speedWrongCell = -1
             speedCorrectCell = cell
+            speedFinalSuccess = true
             val duration = (System.currentTimeMillis() - roundStart).coerceAtLeast(0L)
             val perfect = !speedHadMistake
             if (perfect) {
@@ -884,12 +890,14 @@ fun ZihinEgzersiziScreen(
             }
             ZPhase.SPEED_WAIT, ZPhase.SPEED_FLASH, ZPhase.SPEED_CENTER, ZPhase.SPEED_LOCATION -> {
                 ZSpeedArena(
-                    centerItem = if (speedFlashVisible) speedCenter else null,
+                    centerItem = if (speedFlashVisible || phase == ZPhase.SPEED_CENTER || phase == ZPhase.SPEED_LOCATION || phase == ZPhase.RESULT) speedCenter else null,
                     cornerIndex = if (speedFlashVisible) speedCorner else -1,
                     showQuestions = phase == ZPhase.SPEED_LOCATION,
                     wrongCell = speedWrongCell,
                     correctCell = speedCorrectCell,
                     hintCell = speedHintCell,
+                    centerConfirmed = speedCenterConfirmed,
+                    finalSuccess = speedFinalSuccess,
                     onCellClick = { chooseSpeedCell(it) },
                     largeText = largeText
                 )
@@ -1143,6 +1151,7 @@ private fun ZSpatialGrid(
 private fun ZSpeedArena(
     centerItem: ZItem?, cornerIndex: Int, showQuestions: Boolean,
     wrongCell: Int = -1, correctCell: Int = -1, hintCell: Int = -1,
+    centerConfirmed: Boolean = false, finalSuccess: Boolean = false,
     onCellClick: (Int) -> Unit, largeText: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1151,10 +1160,11 @@ private fun ZSpeedArena(
                 for (column in 0..2) {
                     val cell = row * 3 + column
                     val isCenter = cell == 4
-                    val content = if (isCenter && centerItem != null) centerItem.emoji else if (cell == cornerIndex && centerItem != null) "🌻" else if (showQuestions) "?" else if (isCenter) "+" else " "
+                    val content = if (isCenter && centerItem != null) centerItem.emoji else if (cell == cornerIndex && centerItem != null) "🌻" else if (showQuestions && cell != 4) "?" else if (isCenter) "+" else " "
                     val cellColor = when {
                         cell == wrongCell -> Color(0xFFB45309)
                         cell == correctCell -> ZGreen
+                        isCenter && centerConfirmed -> ZGreen
                         cell == hintCell -> ZYellow
                         isCenter -> ZYellow
                         else -> ZBorder
@@ -1164,6 +1174,7 @@ private fun ZSpeedArena(
                             .background(
                                 if (cell == wrongCell) Color(0xFFB45309).copy(alpha = 0.32f)
                                 else if (cell == hintCell) ZYellow.copy(alpha = 0.18f)
+                                else if (isCenter && centerConfirmed) ZGreen.copy(alpha = 0.38f)
                                 else if (isCenter) ZPanel else ZPanelDeep,
                                 RoundedCornerShape(14.dp)
                             )
