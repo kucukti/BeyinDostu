@@ -273,6 +273,7 @@ fun ZihinEgzersiziScreen(
         val perfect = mistakes == 0
         lastDuration = duration
         if (targets.size > maxSpan) maxSpan = targets.size
+        if (perfect) { successStreak += 1; failStreak = 0 } else { failStreak += 1; successStreak = 0 }
         if (sequentialRound) {
             val pace = (duration.toDouble() / max(1, targets.size)).toInt().coerceIn(400, 9000)
             seqAvgRt = if (seqAvgRt <= 0) pace else (seqAvgRt * 0.6 + pace * 0.4).toInt()
@@ -298,8 +299,8 @@ fun ZihinEgzersiziScreen(
                     pazarMistakes == 2 -> 210
                     else -> 130
                 }
-                delta = (penalty * if (seqFailStreak >= 2) 1.25 else 1.0 + if (ratio > 1.2) 0.0 else 0.0).toInt()
-                if (ratio > 1.2) delta += 60
+                val failBoost = if (seqFailStreak >= 2) 1.25 else 1.0
+                delta = (penalty * failBoost).toInt() + if (ratio > 1.2) 60 else 0
             }
             seqPerItemMs = (seqPerItemMs + delta.coerceIn(-280, 420)).coerceIn(950, 3400)
         } else {
@@ -320,14 +321,10 @@ fun ZihinEgzersiziScreen(
         }
 
         if (perfect) {
-            successStreak += 1
-            failStreak = 0
             if (successStreak >= 2) { level += 1; successStreak = 0 }
             resultMessage = if (successStreak == 0) "Tebrikler! Seviye " + level + " açıldı." else "Mükemmel! Hepsini doğru hatırladınız."
             speak("Harika! Tüm nesneleri doğru hatırladınız.")
         } else {
-            failStreak += 1
-            successStreak = 0
             if (failStreak >= 2 && level > 1) { level -= 1; failStreak = 0 }
             resultMessage = "Tur tamamlandı. Bir sonraki turda tekrar deneyelim."
         }
