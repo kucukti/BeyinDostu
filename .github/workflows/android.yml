@@ -3,6 +3,8 @@ name: BeyinDostu Android Build
 
 on:
   push:
+    branches: [ "main", "feature/beyindostu-enhancements", "feature/import-zihin-egzersizi-modes" ]
+  pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 
