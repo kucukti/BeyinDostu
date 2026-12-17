@@ -24,11 +24,11 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.util.Locale
 
-private val DarkBackground = Color(0xFF10131D)
-private val DarkSurface = Color(0xFF1B2030)
-private val Purple = Color(0xFFB39DDB)
-private val SoftText = Color(0xFFE7E3F0)
-private val MutedText = Color(0xFFB8B4C5)
+private val DarkBackground = Color(0xFF121826)
+private val DarkSurface = Color(0xFF1E293B)
+private val Purple = Color(0xFFFBBF24)
+private val SoftText = Color(0xFFF8FAFC)
+private val MutedText = Color(0xFF94A3B8)
 
 private data class ProgressData(
     val gamesPlayed: Int = 0,
@@ -175,10 +175,17 @@ fun BeyinDostuApp() {
                 { difficultyMode = it; savePreferences() },
                 { page = "home" }, speak
             )
-            "game" -> GameScreen(
-                selectedGame, level, largeText, { page = "home" },
-                { score, total -> recordGame(score, total) }, speak
-            )
+            "game" -> if (selectedGame == "shopping" || selectedGame == "ninepoint" || selectedGame == "spatial") {
+                ZihinEgzersiziScreen(
+                    selectedGame, largeText, { page = "home" },
+                    { score, total -> recordGame(score, total) }, speak
+                )
+            } else {
+                GameScreen(
+                    selectedGame, level, largeText, { page = "home" },
+                    { score, total -> recordGame(score, total) }, speak
+                )
+            }
             else -> HomeScreen(
                 progress, level, largeText,
                 { selectedGame = it; page = "game" },
