@@ -251,6 +251,7 @@ fun ZihinEgzersiziScreen(
     var speedCenterMistakes by remember { mutableIntStateOf(0) }
     var speedCenterHint by remember { mutableStateOf(false) }
     var speedWrongCell by remember { mutableIntStateOf(-1) }
+    var speedCorrectCell by remember { mutableIntStateOf(-1) }
     var speedLocationMistakes by remember { mutableIntStateOf(0) }
     var speedHintCell by remember { mutableIntStateOf(-1) }
     var displayProgress by remember { mutableFloatStateOf(1f) }
@@ -395,6 +396,7 @@ fun ZihinEgzersiziScreen(
         speedCenterMistakes = 0
         speedCenterHint = false
         speedWrongCell = -1
+        speedCorrectCell = -1
         speedLocationMistakes = 0
         speedHintCell = -1
         when (mode) {
@@ -571,7 +573,7 @@ fun ZihinEgzersiziScreen(
             spatialStepMistakes = 0
             revealedSpatialCells = revealedSpatialCells + cell
             spatialIndex += 1
-            if (spatialIndex >= spatialQueue.size) finishSpatial()
+            if (spatialIndex >= spatialQueue.size) coroutineScope.launch { delay(520); finishSpatial() }
             else {
                 val next = spatialQueue[spatialIndex]
                 instruction = next.item.name + " hangi karedeydi? Dokunun."
@@ -601,8 +603,8 @@ fun ZihinEgzersiziScreen(
         if (item.id == speedCenter.id) {
             haptic(true)
             speedCenterFeedback = speedCenterFeedback + (item.id to ZFeedback.CORRECT)
-            phase = ZPhase.SPEED_LOCATION
             instruction = "2. Adım: Ayçiçeği (🌻) nerede belirdi?"
+            coroutineScope.launch { delay(420); phase = ZPhase.SPEED_LOCATION }
         } else {
             haptic(false)
             speedCenterFeedback = speedCenterFeedback + (item.id to ZFeedback.WRONG)
@@ -622,6 +624,7 @@ fun ZihinEgzersiziScreen(
         if (cell == speedCorner) {
             haptic(true)
             speedWrongCell = -1
+            speedCorrectCell = cell
             val duration = (System.currentTimeMillis() - roundStart).coerceAtLeast(0L)
             val perfect = !speedHadMistake
             if (perfect) {
@@ -646,7 +649,7 @@ fun ZihinEgzersiziScreen(
             recordRound(perfect, duration)
             onComplete(if (perfect) 2 else 1, 2)
             instruction = resultMessage
-            phase = ZPhase.RESULT
+            coroutineScope.launch { delay(520); phase = ZPhase.RESULT }
             saveProgress()
         } else {
             haptic(false)
@@ -885,6 +888,7 @@ fun ZihinEgzersiziScreen(
                     cornerIndex = if (speedFlashVisible) speedCorner else -1,
                     showQuestions = phase == ZPhase.SPEED_LOCATION,
                     wrongCell = speedWrongCell,
+                    correctCell = speedCorrectCell,
                     hintCell = speedHintCell,
                     onCellClick = { chooseSpeedCell(it) },
                     largeText = largeText
@@ -1114,6 +1118,7 @@ private fun ZSpatialGrid(
                         Modifier.weight(1f).height(if (largeText) 105.dp else 90.dp)
                             .background(
                                 if (cell == wrongCell) Color(0xFFB45309).copy(alpha = 0.32f)
+                                else if (cell == correctCell) ZGreen.copy(alpha = 0.34f)
                                 else if (cell == hintCell) ZYellow.copy(alpha = 0.18f)
                                 else if (showItem) ZGreen.copy(alpha = 0.22f) else ZPanelDeep,
                                 RoundedCornerShape(16.dp)
@@ -1137,7 +1142,7 @@ private fun ZSpatialGrid(
 @Composable
 private fun ZSpeedArena(
     centerItem: ZItem?, cornerIndex: Int, showQuestions: Boolean,
-    wrongCell: Int = -1, hintCell: Int = -1,
+    wrongCell: Int = -1, correctCell: Int = -1, hintCell: Int = -1,
     onCellClick: (Int) -> Unit, largeText: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1149,6 +1154,7 @@ private fun ZSpeedArena(
                     val content = if (isCenter && centerItem != null) centerItem.emoji else if (cell == cornerIndex && centerItem != null) "🌻" else if (showQuestions) "?" else if (isCenter) "+" else " "
                     val cellColor = when {
                         cell == wrongCell -> Color(0xFFB45309)
+                        cell == correctCell -> ZGreen
                         cell == hintCell -> ZYellow
                         isCenter -> ZYellow
                         else -> ZBorder
