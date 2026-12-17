@@ -248,6 +248,7 @@ fun ZihinEgzersiziScreen(
     var speedCenterMistakes by remember { mutableIntStateOf(0) }
     var speedCenterHint by remember { mutableStateOf(false) }
     var speedWrongCell by remember { mutableIntStateOf(-1) }
+    var speedLocationMistakes by remember { mutableIntStateOf(0) }
     var speedHintCell by remember { mutableIntStateOf(-1) }
     var displayProgress by remember { mutableFloatStateOf(1f) }
     val localView = LocalView.current
@@ -361,6 +362,7 @@ fun ZihinEgzersiziScreen(
     }
 
     fun startRound() {
+        haptic()
         roundToken += 1
         mistakes = 0
         pazarMistakes = 0
@@ -380,6 +382,7 @@ fun ZihinEgzersiziScreen(
         speedCenterMistakes = 0
         speedCenterHint = false
         speedWrongCell = -1
+        speedLocationMistakes = 0
         speedHintCell = -1
         when (mode) {
             ZMode.LIST -> {
@@ -635,8 +638,8 @@ fun ZihinEgzersiziScreen(
             speedHadMistake = true
             mistakes += 1
             speedWrongCell = cell
-            val wrongCount = mistakes
-            if (wrongCount >= 2) {
+            speedLocationMistakes += 1
+            if (speedLocationMistakes >= 2) {
                 speedHintCell = speedCorner
                 instruction = "İpucu: Ayçiçeğinin olduğu kare altın çerçeveyle gösterildi."
             } else instruction = "Bu kare değildi. Ayçiçeğinin yerini tekrar düşünün."
@@ -760,6 +763,7 @@ fun ZihinEgzersiziScreen(
                 Box(
                     Modifier.weight(1f).background(if (selected) ZYellow else Color.Transparent, RoundedCornerShape(11.dp))
                         .clickable {
+                            haptic()
                             mode = tab
                             roundToken += 1
                             phase = ZPhase.READY
