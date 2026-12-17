@@ -62,14 +62,14 @@ fun BeyinDostuApp() {
         color = MaterialTheme.colorScheme.background
     ) {
         when (selectedGame) {
-            "zihin" -> ZihinEgzersiziScreen(
-                initialGame = "shopping",
+            "shopping", "ninepoint", "spatial" -> ZihinEgzersiziScreen(
+                initialGame = selectedGame ?: "shopping",
                 largeText = false,
                 onBack = { selectedGame = null },
                 onComplete = { _, _ -> },
                 speak = {}
             )
-            else -> HomeScreen(onSelectGame = { selectedGame = "zihin" })
+            else -> HomeScreen(onSelectGame = { selectedGame = it })
         }
     }
 }
@@ -105,9 +105,19 @@ fun HomeScreen(onSelectGame: (String) -> Unit) {
         Spacer(Modifier.height(32.dp))
 
         GameMenuButton(
-            title = "🧠  Zihin Egzersizi",
-            description = "Liste Hafızası • 9 Nokta • Mekân Hafızası",
-            onClick = { onSelectGame("zihin") }
+            title = "🛒  Liste Hafızası",
+            description = "Nesneleri, kelimeleri ve sıralamayı hatırla",
+            onClick = { onSelectGame("shopping") }
+        )
+        GameMenuButton(
+            title = "⚡  9 Nokta",
+            description = "Merkezdeki nesneyi ve noktanın yerini hatırla",
+            onClick = { onSelectGame("ninepoint") }
+        )
+        GameMenuButton(
+            title = "🧭  Mekân Hafızası",
+            description = "3×3 alandaki nesnelerin konumlarını hatırla",
+            onClick = { onSelectGame("spatial") }
         )
 
         Spacer(Modifier.height(24.dp))
