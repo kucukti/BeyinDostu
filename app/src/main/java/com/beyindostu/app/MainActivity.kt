@@ -18,10 +18,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val DarkBackground = Color(0xFF10131D)
-private val DarkSurface = Color(0xFF1B2030)
-private val Purple = Color(0xFFB39DDB)
-private val SoftText = Color(0xFFE7E3F0)
+private val DarkBackground = Color(0xFF121826)
+private val DarkSurface = Color(0xFF1E293B)
+private val Purple = Color(0xFFFBBF24)
+private val SoftText = Color(0xFFF8FAFC)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,12 +62,14 @@ fun BeyinDostuApp() {
         color = MaterialTheme.colorScheme.background
     ) {
         when (selectedGame) {
-            "shopping" -> ShoppingGame { selectedGame = null }
-            "sequence" -> SequenceGame { selectedGame = null }
-            "category" -> CategoryGame { selectedGame = null }
-            else -> HomeScreen(
-                onSelectGame = { selectedGame = it }
+            "shopping", "ninepoint", "spatial" -> ZihinEgzersiziScreen(
+                initialGame = selectedGame ?: "shopping",
+                largeText = false,
+                onBack = { selectedGame = null },
+                onComplete = { _, _ -> },
+                speak = {}
             )
+            else -> HomeScreen(onSelectGame = { selectedGame = it })
         }
     }
 }
@@ -103,21 +105,19 @@ fun HomeScreen(onSelectGame: (String) -> Unit) {
         Spacer(Modifier.height(32.dp))
 
         GameMenuButton(
-            title = "🛒  Alışveriş Listem",
-            description = "Hatırlama ve günlük yaşam",
+            title = "🛒  Liste Hafızası",
+            description = "Nesneleri, kelimeleri ve sıralamayı hatırla",
             onClick = { onSelectGame("shopping") }
         )
-
         GameMenuButton(
-            title = "🔢  Sıralamayı Hatırla",
-            description = "Çalışma belleği ve sıralama",
-            onClick = { onSelectGame("sequence") }
+            title = "⚡  9 Nokta",
+            description = "Merkezdeki nesneyi ve noktanın yerini hatırla",
+            onClick = { onSelectGame("ninepoint") }
         )
-
         GameMenuButton(
-            title = "🍎  Doğru Kategoriyi Bul",
-            description = "Anlamsal bellek ve sınıflandırma",
-            onClick = { onSelectGame("category") }
+            title = "🧭  Mekân Hafızası",
+            description = "3×3 alandaki nesnelerin konumlarını hatırla",
+            onClick = { onSelectGame("spatial") }
         )
 
         Spacer(Modifier.height(24.dp))
