@@ -214,14 +214,7 @@ private fun HomeScreen(
         Text("Seviye: ${level.label}", fontSize = 17.sp, color = MutedText)
         Text("Bugünkü oyun: ${progress.todayGames}", fontSize = 16.sp, color = MutedText)
         Spacer(Modifier.height(18.dp))
-        GameMenuButton("🛒  Alışveriş Listem", "Hatırlama ve günlük yaşam", size) { onSelectGame("shopping") }
-        GameMenuButton("🔢  Sıralamayı Hatırla", "Çalışma belleği ve sıralama", size) { onSelectGame("sequence") }
-        GameMenuButton("🍎  Doğru Kategoriyi Bul", "Sınıflandırma ve kavramlar", size) { onSelectGame("category") }
-        GameMenuButton("🟦  Görsel Hafıza", "Konumları aklında tut", size) { onSelectGame("visual") }
-        GameMenuButton("💭  Kelimeleri Hatırla", "Kelimeleri hatırlama", size) { onSelectGame("words") }
-        GameMenuButton("👀  Dikkatli Bak", "Farklı olanı bul", size) { onSelectGame("attention") }
-        GameMenuButton("⚡  9 Nokta", "İki bilgiyi aynı anda hatırla", size) { onSelectGame("ninepoint") }
-        GameMenuButton("🧭  Mekân Hafızası", "Nesnelerin karelerdeki yerlerini hatırla", size) { onSelectGame("spatial") }
+        GameMenuButton("🧠  Zihin Egzersizi", "Liste Hafızası • 9 Nokta • Mekân Hafızası", size) { onSelectGame("shopping") }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onProgress, modifier = Modifier.weight(1f).heightIn(min = 58.dp)) {
