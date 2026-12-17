@@ -430,7 +430,7 @@ private fun GameScreen(
                     }
                     "visual" -> VisualGrid(visualTargets, emptySet(), true) {}
                     "ninepoint" -> {
-                        Text("Ortadaki nesne: ${ninePointPair.first}", fontSize = 27.sp, color = SoftText)
+                        Text("Ortadaki nesne: ${ninePointPair.first()}", fontSize = 27.sp, color = SoftText)
                         Spacer(Modifier.height(10.dp))
                         Text("Yıldızın bulunduğu kareyi de hatırla.", fontSize = 17.sp, color = MutedText)
                         VisualGrid(setOf(ninePointCell + 1), emptySet(), true) {}
@@ -497,7 +497,7 @@ private fun GameScreen(
                         if (!ninePointCenterCorrect) {
                             ninePointPair.forEach { item ->
                                 LargeChoiceButton(item, false, largeText) {
-                                    if (item == ninePointPair.first) ninePointCenterCorrect = true else ninePointMistakes++
+                                    if (item == ninePointPair.first()) ninePointCenterCorrect = true else ninePointMistakes++
                                 }
                             }
                         } else {
