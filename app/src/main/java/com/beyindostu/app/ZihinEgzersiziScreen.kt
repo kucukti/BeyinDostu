@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -256,7 +257,6 @@ fun ZihinEgzersiziScreen(
     var speedHintCell by remember { mutableIntStateOf(-1) }
     var displayProgress by remember { mutableFloatStateOf(1f) }
     val localView = LocalView.current
-    val context = LocalContext.current
     val vibrator = remember(context) { context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
     val coroutineScope = rememberCoroutineScope()
     fun haptic(correct: Boolean? = null) {
@@ -1118,7 +1118,7 @@ private fun ZSpatialGrid(
                         Modifier.weight(1f).height(if (largeText) 105.dp else 90.dp)
                             .background(
                                 if (cell == wrongCell) Color(0xFFB45309).copy(alpha = 0.32f)
-                                else if (cell == correctCell) ZGreen.copy(alpha = 0.34f)
+                                else if (cell in revealed) ZGreen.copy(alpha = 0.34f)
                                 else if (cell == hintCell) ZYellow.copy(alpha = 0.18f)
                                 else if (showItem) ZGreen.copy(alpha = 0.22f) else ZPanelDeep,
                                 RoundedCornerShape(16.dp)
