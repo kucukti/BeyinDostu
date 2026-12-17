@@ -711,7 +711,8 @@ fun ZihinEgzersiziScreen(
                 ZPanelCard {
                     Text(if (mode == ZMode.SPATIAL) "🧭 Mekân Hafızası" else "🛒 Liste Hafızası", color = ZYellow, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     Spacer(Modifier.height(10.dp))
-                    Text("Hazırlanın. Birazdan " + if (mode == ZMode.SPATIAL) spatialCount + " nesnenin yerleri" else targets.size.toString() + " nesne" + " gösterilecek.", color = ZText, fontSize = textSize, textAlign = TextAlign.Center)
+                    val countDescription = if (mode == ZMode.SPATIAL) spatialCount.toString() + " nesnenin yerleri" else targets.size.toString() + " nesne"
+                    Text("Hazırlanın. Birazdan " + countDescription + " gösterilecek.", color = ZText, fontSize = textSize, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(18.dp))
                     Box(Modifier.size(88.dp).background(ZYellow.copy(alpha = 0.15f), RoundedCornerShape(50)).border(3.dp, ZYellow, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                         Text(countdown.toString(), fontSize = 42.sp, color = ZYellow, fontWeight = FontWeight.Black)
