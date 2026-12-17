@@ -245,6 +245,7 @@ fun ZihinEgzersiziScreen(
     var spatialWrongCell by remember { mutableIntStateOf(-1) }
     var spatialHintCell by remember { mutableIntStateOf(-1) }
     var speedCenterFeedback by remember { mutableStateOf<Map<String, ZFeedback>>(emptyMap()) }
+    var speedCenterMistakes by remember { mutableIntStateOf(0) }
     var speedCenterHint by remember { mutableStateOf(false) }
     var speedWrongCell by remember { mutableIntStateOf(-1) }
     var speedHintCell by remember { mutableIntStateOf(-1) }
@@ -376,6 +377,7 @@ fun ZihinEgzersiziScreen(
         spatialWrongCell = -1
         spatialHintCell = -1
         speedCenterFeedback = emptyMap()
+        speedCenterMistakes = 0
         speedCenterHint = false
         speedWrongCell = -1
         speedHintCell = -1
@@ -587,10 +589,10 @@ fun ZihinEgzersiziScreen(
         } else {
             haptic(false)
             speedCenterFeedback = speedCenterFeedback + (item.id to ZFeedback.WRONG)
+            speedCenterMistakes += 1
             speedHadMistake = true
             mistakes += 1
-            val wrongCount = speedCenterFeedback.values.count { it == ZFeedback.WRONG } + 1
-            if (wrongCount >= 2) {
+            if (speedCenterMistakes >= 2) {
                 speedCenterHint = true
                 instruction = "İpucu: Doğru nesne altın çerçeveyle gösterildi."
             } else instruction = "Diğer seçenekti, tekrar deneyin."
