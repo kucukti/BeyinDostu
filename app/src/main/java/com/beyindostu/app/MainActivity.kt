@@ -213,6 +213,8 @@ private fun HomeScreen(
         GameMenuButton("🟦  Görsel Hafıza", "Konumları aklında tut", size) { onSelectGame("visual") }
         GameMenuButton("💭  Kelimeleri Hatırla", "Kelimeleri hatırlama", size) { onSelectGame("words") }
         GameMenuButton("👀  Dikkatli Bak", "Farklı olanı bul", size) { onSelectGame("attention") }
+        GameMenuButton("⚡  9 Nokta", "İki bilgiyi aynı anda hatırla", size) { onSelectGame("ninepoint") }
+        GameMenuButton("🧭  Mekân Hafızası", "Nesnelerin karelerdeki yerlerini hatırla", size) { onSelectGame("spatial") }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onProgress, modifier = Modifier.weight(1f).heightIn(min = 58.dp)) {
@@ -366,6 +368,9 @@ private fun GameScreen(
     }
     val sequence = remember(gameId, level) { sequencePool.shuffled().take(count) }
     val sequenceChoices = remember(gameId, level, sequence) { sequenceOptions(sequence, sequencePool) }
+    val ninePointPair = remember(gameId, level) { sequencePool.shuffled().take(2) }
+    val ninePointCell = remember(gameId, level) { (0..8).random() }
+    val spatialPairs = remember(gameId, level) { (0..8).shuffled().take(count).zip(sequencePool.shuffled().take(count)) }
     val visualTargets = remember(gameId, level) { (1..9).shuffled().take(count).toSet() }
     val attentionItems = remember(gameId, level) {
         val total = if (level == Level.EASY) 6 else if (level == Level.MEDIUM) 8 else 10
@@ -380,6 +385,11 @@ private fun GameScreen(
     var selectedCells by remember(gameId) { mutableStateOf(setOf<Int>()) }
     var selectedAttention by remember(gameId) { mutableIntStateOf(-1) }
     var finalScore by remember(gameId) { mutableIntStateOf(0) }
+    var ninePointCenterCorrect by remember(gameId) { mutableStateOf(false) }
+    var ninePointMistakes by remember(gameId) { mutableIntStateOf(0) }
+    var spatialStep by remember(gameId) { mutableIntStateOf(0) }
+    var spatialMistakes by remember(gameId) { mutableIntStateOf(0) }
+    val spatialAskOrder = remember(gameId, level, spatialPairs) { spatialPairs.shuffled() }
 
     val title = when (gameId) {
         "shopping" -> "Alışveriş Listem"
@@ -387,6 +397,8 @@ private fun GameScreen(
         "category" -> "Doğru Kategoriyi Bul"
         "visual" -> "Görsel Hafıza"
         "words" -> "Kelimeleri Hatırla"
+        "ninepoint" -> "9 Nokta"
+        "spatial" -> "Mekân Hafızası"
         else -> "Dikkatli Bak"
     }
     val instruction = when (gameId) {
@@ -395,6 +407,8 @@ private fun GameScreen(
         "visual" -> "Renkli karelerin yerlerini aklında tut."
         "words" -> "Bu kelimeleri aklında tut."
         "category" -> "Meyve olanların hepsini seç."
+        "ninepoint" -> "Ortadaki nesneyi ve yıldızın yerini hatırla."
+        "spatial" -> "Nesnelerin hangi karelerde olduğunu hatırla."
         else -> "Aralarında farklı olan armudu bul."
     }
     val textSize = if (largeText) 23.sp else 20.sp
@@ -415,6 +429,16 @@ private fun GameScreen(
                         Spacer(Modifier.height(12.dp))
                     }
                     "visual" -> VisualGrid(visualTargets, emptySet(), true) {}
+                    "ninepoint" -> {
+                        Text("Ortadaki nesne: ${ninePointPair.first}", fontSize = 27.sp, color = SoftText)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Yıldızın bulunduğu kareyi de hatırla.", fontSize = 17.sp, color = MutedText)
+                        VisualGrid(setOf(ninePointCell + 1), emptySet(), true) {}
+                    }
+                    "spatial" -> {
+                        Text("Nesnelerin yerlerini aklında tut:", fontSize = 18.sp, color = SoftText)
+                        SpatialMemoryGrid(spatialPairs, true, -1) {}
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 Text("Hazır olduğunda devam edebilirsin. Acele etme.", fontSize = 16.sp, color = MutedText, textAlign = TextAlign.Center)
@@ -437,6 +461,8 @@ private fun GameScreen(
                     "words" -> "Hatırladığın kelimeleri seç."
                     "category" -> "Meyve olanların hepsini seç."
                     "attention" -> "Farklı olan armudu seç."
+                    "ninepoint" -> if (ninePointCenterCorrect) "Yıldız hangi karedeydi?" else "Ortadaki nesne hangisiydi?"
+                    "spatial" -> "Hangi karedeydi: ${spatialAskOrder.getOrNull(spatialStep)?.second ?: ""}"
                     else -> "Hatırladığın ürünleri seç."
                 }
                 Text(prompt, fontSize = textSize, color = SoftText, textAlign = TextAlign.Center)
@@ -465,6 +491,38 @@ private fun GameScreen(
                             finalScore = raw.coerceIn(0, visualTargets.size)
                             onComplete(finalScore, visualTargets.size)
                             phase = 2
+                        }
+                    }
+                    "ninepoint" -> {
+                        if (!ninePointCenterCorrect) {
+                            ninePointPair.forEach { item ->
+                                LargeChoiceButton(item, false, largeText) {
+                                    if (item == ninePointPair.first) ninePointCenterCorrect = true else ninePointMistakes++
+                                }
+                            }
+                        } else {
+                            VisualGrid(emptySet(), selectedCells, false) { cell ->
+                                if (cell - 1 == ninePointCell) {
+                                    finalScore = if (ninePointMistakes == 0) 2 else 1
+                                    onComplete(finalScore, 2)
+                                    phase = 2
+                                } else ninePointMistakes++
+                            }
+                        }
+                    }
+                    "spatial" -> {
+                        val asked = spatialAskOrder.getOrNull(spatialStep)
+                        if (asked != null) {
+                            SpatialMemoryGrid(spatialPairs, false, -1) { cell ->
+                                if (cell == asked.first) {
+                                    if (spatialStep + 1 == spatialAskOrder.size) {
+                                        finalScore = (spatialPairs.size - spatialMistakes).coerceAtLeast(0)
+                                        onComplete(finalScore, spatialPairs.size)
+                                        phase = 2
+                                    } else spatialStep++
+                                } else spatialMistakes++
+                            }
+                            Text("${spatialStep + 1} / ${spatialAskOrder.size}", fontSize = 16.sp, color = MutedText)
                         }
                     }
                     "attention" -> attentionItems.forEachIndexed { index, item ->
@@ -509,6 +567,10 @@ private fun GameScreen(
                     answers = emptyList()
                     selectedCells = emptySet()
                     selectedAttention = -1
+                    ninePointCenterCorrect = false
+                    ninePointMistakes = 0
+                    spatialStep = 0
+                    spatialMistakes = 0
                     phase = if (gameId == "category" || gameId == "attention") 1 else 0
                 }, modifier = Modifier.fillMaxWidth().height(60.dp)) {
                     Text("Tekrar oyna", fontSize = textSize)
@@ -542,6 +604,32 @@ private fun VisualGrid(targets: Set<Int>, selected: Set<Int>, reveal: Boolean, o
                             contentColor = SoftText
                         )
                     ) { Text(if (highlighted) "★" else "$cell", fontSize = 24.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpatialMemoryGrid(
+    pairs: List<Pair<Int, String>>, reveal: Boolean, selectedCell: Int, onCellClick: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in 0..2) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (column in 0..2) {
+                    val cell = row * 3 + column
+                    val item = pairs.firstOrNull { it.first == cell }?.second
+                    OutlinedButton(
+                        onClick = { if (!reveal) onCellClick(cell) },
+                        modifier = Modifier.weight(1f).height(76.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(2.dp, if (selectedCell == cell || (reveal && item != null)) Purple else Color(0xFF555064)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (reveal && item != null) Color(0xFF39304F) else DarkSurface,
+                            contentColor = SoftText
+                        )
+                    ) { Text(if (reveal) item ?: "·" else "?", fontSize = if (reveal && item != null) 18.sp else 25.sp, textAlign = TextAlign.Center) }
                 }
             }
         }
